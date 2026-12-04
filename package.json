@@ -1,0 +1,43 @@
+{
+  "name": "vector-calculus-dashboard",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Interactive 3D Visual Companion Lab for 02731211 Vector Calculus — Faculty of Science at Sriracha, Kasetsart University Sriracha Campus",
+  "license": "CC-BY-NC-4.0",
+  "author": {
+    "name": "Pongsan Prakitsri (ผศ.ดร.พงษ์สัญ ประกฤตศรี) — Faculty of Science at Sriracha, Kasetsart University Sriracha Campus",
+    "url": "https://github.com/pongsanp/vector-calculus-kusrc"
+  },
+  "homepage": "https://pongsanp.github.io/vector-calculus-kusrc/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pongsanp/vector-calculus-kusrc.git"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint src",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/katex": "^0.16.8",
+    "@types/three": "^0.187.0",
+    "katex": "^0.19.1",
+    "lucide-react": "^1.77.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "oxlint": "^1.90.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.3.6"
+  }
+}
