@@ -9,6 +9,50 @@ import { buildCh4Scene } from '../scenes/sceneCh4';
 import { buildCh5Scene } from '../scenes/sceneCh5';
 import { BOX_LIMIT } from '../math/coords';
 
+const DPI_300_PPM = 11811; // 300 dots per inch in pixels per meter
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(bytes: Uint8Array): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+/** Insert a 300-DPI pHYs chunk right after IHDR so print tools read 300 DPI natively. */
+function injectPng300Dpi(pngBytes: Uint8Array): Uint8Array {
+  const view = new DataView(pngBytes.buffer, pngBytes.byteOffset, pngBytes.byteLength);
+  if (pngBytes.length < 33) return pngBytes;
+  const ihdrLen = view.getUint32(8, false);
+  const insertPos = 8 + 12 + ihdrLen;
+  if (insertPos > pngBytes.length) return pngBytes;
+
+  const chunk = new Uint8Array(4 + 4 + 9 + 4);
+  const cv = new DataView(chunk.buffer);
+  cv.setUint32(0, 9, false);
+  chunk.set([0x70, 0x48, 0x59, 0x73], 4); // 'pHYs'
+  cv.setUint32(8, DPI_300_PPM, false);
+  cv.setUint32(12, DPI_300_PPM, false);
+  chunk[16] = 1; // meter unit
+  cv.setUint32(17, crc32(chunk.subarray(4, 17)), false);
+
+  const out = new Uint8Array(pngBytes.length + chunk.length);
+  out.set(pngBytes.subarray(0, insertPos), 0);
+  out.set(chunk, insertPos);
+  out.set(pngBytes.subarray(insertPos), insertPos + chunk.length);
+  return out;
+}
+
 export interface ThreeViewportHandle {
   setCameraPreset: (preset: CameraPreset) => void;
   capturePng: (filename?: string) => void;
@@ -68,13 +112,49 @@ export const ThreeViewport = forwardRef<ThreeViewportHandle, ThreeViewportProps>
         const renderer = rendererRef.current;
         const scene = sceneRef.current;
         const cam = cameraRef.current;
-        if (!renderer || !scene || !cam) return;
-        renderer.render(scene, cam);
-        const url = renderer.domElement.toDataURL('image/png');
+        const container = mountRef.current;
+        if (!renderer || !scene || !cam || !container) return;
+
+        const w = Math.max(1, container.clientWidth);
+        const h = Math.max(1, container.clientHeight);
+        const targetW = 2400; // 300 DPI at 8 in wide (~470 DPI at B5 text width)
+        const targetH = Math.max(1, Math.round(targetW * (h / w)));
+
+        const prevPixelRatio = renderer.getPixelRatio();
+        const prevBg = scene.background;
+        let dataUrl = '';
+        try {
+          if (!viewer.darkMode) {
+            scene.background = new THREE.Color(0xffffff);
+          }
+          renderer.setPixelRatio(1);
+          renderer.setSize(targetW, targetH, false);
+          cam.aspect = targetW / targetH;
+          cam.updateProjectionMatrix();
+          renderer.render(scene, cam);
+          dataUrl = renderer.domElement.toDataURL('image/png');
+        } finally {
+          scene.background = prevBg;
+          renderer.setPixelRatio(prevPixelRatio);
+          renderer.setSize(w, h, false);
+          cam.aspect = w / h;
+          cam.updateProjectionMatrix();
+          renderer.render(scene, cam);
+        }
+
+        const base64 = dataUrl.split(',')[1];
+        if (!base64) return;
+        const bin = atob(base64);
+        const raw = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) raw[i] = bin.charCodeAt(i);
+        const dpiPng = injectPng300Dpi(raw);
+        const blob = new Blob([dpiPng.buffer as ArrayBuffer], { type: 'image/png' });
+        const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
         a.download = filename;
         a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
       },
     }));
 
