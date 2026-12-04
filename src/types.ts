@@ -4,7 +4,7 @@ export type CameraPreset = 'iso' | 'top' | 'front' | 'side';
 export type Vec3Tuple = [number, number, number];
 export type AxisName = 'x' | 'y' | 'z';
 
-export type Ch1Tab = 'coords_vec' | 'dot_cosine_proj' | 'cross_triple' | 'lines_planes';
+export type Ch1Tab = 'coords_vec' | 'arithmetic' | 'dot_cosine_proj' | 'cross_triple' | 'lines_planes';
 export type Ch2Tab = 'space_curves' | 'deriv_motion' | 'arc_length' | 'tnb_curvature';
 export type Ch3Tab = 'tangent_diff' | 'dir_deriv_grad' | 'grad_descent' | 'jacobian_hessian';
 export type Ch4Tab = 'scalar_ribbon' | 'vector_work' | 'path_indep' | 'greens_thm';
@@ -29,6 +29,11 @@ export interface ViewerSettings {
 export interface Ch1State {
   tab: Ch1Tab;
   presetId: string;
+  coordSubMode: 'single_point' | 'vector';
+  plotStep: 1 | 2 | 3;
+  highlightOctant: boolean;
+  showPlaneProjections: boolean;
+  showCoordPlanes: boolean;
   p1: Vec3Tuple;
   p2: Vec3Tuple;
   u: Vec3Tuple;
@@ -36,14 +41,24 @@ export interface Ch1State {
   w: Vec3Tuple;
   scalarK: number;
   arithmeticOp: 'add' | 'sub' | 'scale';
+  slideProgress: number;
+  showArithParallelogram: boolean;
   showOctantBox: boolean;
   showUnitVectors: boolean;
+  dotSubMode: 'dot_proj' | 'dir_angles';
   showProjection: boolean;
+  showAngleArc: boolean;
+  reverseCrossOrder: boolean;
   showParallelogram: boolean;
+  showTriangleArea: boolean;
   showParallelepiped: boolean;
+  lineInputMode: 'point_dir' | 'two_points';
   lineP0: Vec3Tuple;
+  lineP2: Vec3Tuple;
   lineDir: Vec3Tuple;
   lineT: number;
+  isAnimatingT: boolean;
+  showPositionVectors: boolean;
   showSecondLine: boolean;
   line2P0: Vec3Tuple;
   line2Dir: Vec3Tuple;

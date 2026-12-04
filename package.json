@@ -1,7 +1,7 @@
 {
   "name": "vector-calculus-dashboard",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Interactive 3D Visual Companion Lab for 02731211 Vector Calculus — Faculty of Science at Sriracha, Kasetsart University Sriracha Campus",
   "license": "CC-BY-NC-4.0",
   "author": {

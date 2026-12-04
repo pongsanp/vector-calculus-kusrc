@@ -31,11 +31,13 @@ import {
   pointToPlaneDistance,
   scalarTriple,
   skewLineDistance,
+  vecAdd,
   vecAngleDeg,
   vecCross,
   vecDot,
   vecNorm,
   vecProj,
+  vecScale,
   vecSub,
 } from './math/vectors';
 import {
@@ -65,6 +67,11 @@ import { DashboardLaserOverlay } from './components/DashboardLaserOverlay';
 const INITIAL_CH1: Ch1State = {
   tab: 'dot_cosine_proj',
   presetId: 'ex1_5',
+  coordSubMode: 'vector',
+  plotStep: 3,
+  highlightOctant: true,
+  showPlaneProjections: true,
+  showCoordPlanes: true,
   p1: [1, 2, 3],
   p2: [4, -1, 2],
   u: [3, 4, 5],
@@ -72,14 +79,24 @@ const INITIAL_CH1: Ch1State = {
   w: [8, 2, 1],
   scalarK: 1.5,
   arithmeticOp: 'add',
+  slideProgress: 1,
+  showArithParallelogram: true,
   showOctantBox: true,
   showUnitVectors: true,
+  dotSubMode: 'dot_proj',
   showProjection: true,
+  showAngleArc: true,
+  reverseCrossOrder: false,
   showParallelogram: true,
+  showTriangleArea: false,
   showParallelepiped: true,
+  lineInputMode: 'point_dir',
   lineP0: [1, 0, 2],
+  lineP2: [2, 2, 1],
   lineDir: [1, 2, -1],
   lineT: 0.5,
+  isAnimatingT: false,
+  showPositionVectors: true,
   showSecondLine: true,
   line2P0: [0, 1, 1],
   line2Dir: [2, -1, 1],
@@ -262,8 +279,17 @@ export default function App() {
     document.documentElement.classList.toggle('dark', viewer.darkMode);
   }, [viewer.darkMode]);
 
-  // Animation loop for Ch2 & Ch4
+  // Animation loop for Ch1, Ch2 & Ch4
   useEffect(() => {
+    if (chapter === 1 && ch1.tab === 'lines_planes' && ch1.isAnimatingT) {
+      const timer = window.setInterval(() => {
+        setCh1((prev) => ({
+          ...prev,
+          lineT: prev.lineT >= 2 ? -2 : prev.lineT + 0.05,
+        }));
+      }, 35);
+      return () => window.clearInterval(timer);
+    }
     if (chapter === 2 && ch2.playing) {
       const preset = CH2_PRESETS.find((p) => p.id === ch2.presetId) ?? CH2_PRESETS[0];
       const [tMin, tMax] = preset.tRange;
@@ -285,7 +311,7 @@ export default function App() {
       return () => window.clearInterval(timer);
     }
     return undefined;
-  }, [chapter, ch2.playing, ch2.presetId, ch4.playing]);
+  }, [chapter, ch1.tab, ch1.isAnimatingT, ch2.playing, ch2.presetId, ch4.playing]);
 
   const activeTab =
     chapter === 1
@@ -341,6 +367,15 @@ export default function App() {
 
     if (chapter === 1) {
       if (ch1.tab === 'coords_vec') {
+        if (ch1.coordSubMode === 'single_point') {
+          const oct = getOctant(ch1.p2);
+          return {
+            bannerTitle: title,
+            bannerLatex: String.raw`P = ${fmtPoint(ch1.p2)},\quad \|\overrightarrow{OP}\| = ${fmtNum(vecNorm(ch1.p2), 3)}`,
+            bannerReadout: `${pickLang(oct, lang)} · Step ${ch1.plotStep}/3`,
+            aux2d: noneAux,
+          };
+        }
         const diff = vecSub(ch1.p2, ch1.p1);
         const norm = vecNorm(diff);
         const oct = getOctant(ch1.p1);
@@ -351,7 +386,38 @@ export default function App() {
           aux2d: noneAux,
         };
       }
+      if (ch1.tab === 'arithmetic') {
+        const res =
+          ch1.arithmeticOp === 'add'
+            ? vecAdd(ch1.u, ch1.v)
+            : ch1.arithmeticOp === 'sub'
+              ? vecSub(ch1.u, ch1.v)
+              : vecScale(ch1.u, ch1.scalarK);
+        const opLatex =
+          ch1.arithmeticOp === 'add'
+            ? String.raw`\mathbf{u} + \mathbf{v}`
+            : ch1.arithmeticOp === 'sub'
+              ? String.raw`\mathbf{u} - \mathbf{v}`
+              : String.raw`${fmtNum(ch1.scalarK)}\mathbf{u}`;
+        return {
+          bannerTitle: title,
+          bannerLatex: String.raw`${opLatex} = ${fmtVec(res)}`,
+          bannerReadout: `‖Result‖ = ${fmtNum(vecNorm(res), 3)}`,
+          aux2d: noneAux,
+        };
+      }
       if (ch1.tab === 'dot_cosine_proj') {
+        if (ch1.dotSubMode === 'dir_angles') {
+          const alpha = vecAngleDeg(ch1.u, [1, 0, 0]) ?? 0;
+          const beta = vecAngleDeg(ch1.u, [0, 1, 0]) ?? 0;
+          const gamma = vecAngleDeg(ch1.u, [0, 0, 1]) ?? 0;
+          return {
+            bannerTitle: title,
+            bannerLatex: String.raw`\cos\alpha=${fmtNum(Math.cos((alpha * Math.PI) / 180), 3)},\;\cos\beta=${fmtNum(Math.cos((beta * Math.PI) / 180), 3)},\;\cos\gamma=${fmtNum(Math.cos((gamma * Math.PI) / 180), 3)}`,
+            bannerReadout: `α=${fmtNum(alpha, 1)}°  |  β=${fmtNum(beta, 1)}°  |  γ=${fmtNum(gamma, 1)}°`,
+            aux2d: noneAux,
+          };
+        }
         const dot = vecDot(ch1.u, ch1.v);
         const sim = cosineSimilarity(ch1.u, ch1.v) ?? 0;
         const deg = vecAngleDeg(ch1.u, ch1.v) ?? 0;
@@ -371,21 +437,26 @@ export default function App() {
         };
       }
       if (ch1.tab === 'cross_triple') {
-        const cross = vecCross(ch1.u, ch1.v);
+        const first = ch1.reverseCrossOrder ? ch1.v : ch1.u;
+        const second = ch1.reverseCrossOrder ? ch1.u : ch1.v;
+        const cross = vecCross(first, second);
         const area = vecNorm(cross);
         const vol = Math.abs(scalarTriple(ch1.u, ch1.v, ch1.w));
+        const labelExpr = ch1.reverseCrossOrder ? String.raw`\mathbf{v}\times\mathbf{u}` : String.raw`\mathbf{u}\times\mathbf{v}`;
         return {
           bannerTitle: title,
-          bannerLatex: String.raw`\mathbf{u}\times\mathbf{v} = ${fmtVec(cross)},\quad \text{Area} = ${fmtNum(area, 3)}`,
+          bannerLatex: String.raw`${labelExpr} = ${fmtVec(cross)},\quad \text{Area} = ${fmtNum(ch1.showTriangleArea ? area / 2 : area, 3)}`,
           bannerReadout: `Parallelepiped Volume |u · (v × w)| = ${fmtNum(vol, 3)}`,
           aux2d: noneAux,
         };
       }
       if (ch1.showSecondLine) {
-        const skew = skewLineDistance(ch1.lineP0, ch1.lineDir, ch1.line2P0, ch1.line2Dir);
+        const effDir =
+          ch1.lineInputMode === 'two_points' ? vecSub(ch1.lineP2, ch1.lineP0) : ch1.lineDir;
+        const skew = skewLineDistance(ch1.lineP0, effDir, ch1.line2P0, ch1.line2Dir);
         return {
           bannerTitle: title,
-          bannerLatex: String.raw`L_1: ${fmtPoint(ch1.lineP0)} + t${fmtVec(ch1.lineDir)}`,
+          bannerLatex: String.raw`L_1: ${fmtPoint(ch1.lineP0)} + t${fmtVec(effDir)}`,
           bannerReadout: `${pickLang(skew.relation, lang)} · d = ${fmtNum(skew.distance, 3)}`,
           aux2d: noneAux,
         };

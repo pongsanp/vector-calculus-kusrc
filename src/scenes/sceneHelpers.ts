@@ -502,4 +502,134 @@ export function addVectorFieldArrows(
   }
 }
 
+export function addQuadPatch(
+  parent: THREE.Group,
+  corners: [Vec3, Vec3, Vec3, Vec3],
+  color: number,
+  opacity = 0.16,
+  borderOpacity = 0.55,
+): void {
+  const pts = corners.map((c) => mathVecToThree(c));
+  const geom = new THREE.BufferGeometry().setFromPoints([
+    pts[0],
+    pts[1],
+    pts[2],
+    pts[0],
+    pts[2],
+    pts[3],
+  ]);
+  geom.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({
+    color,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity,
+    roughness: 0.55,
+    depthWrite: false,
+  });
+  parent.add(new THREE.Mesh(geom, mat));
+  addPolyline(parent, [...corners, corners[0]], color, borderOpacity);
+}
+
+export function addTriangle(
+  parent: THREE.Group,
+  p0: Vec3,
+  p1: Vec3,
+  p2: Vec3,
+  color: number,
+  opacity = 0.32,
+): void {
+  const a = mathVecToThree(p0);
+  const b = mathVecToThree(p1);
+  const c = mathVecToThree(p2);
+  const geom = new THREE.BufferGeometry().setFromPoints([a, b, c]);
+  geom.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({
+    color,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity,
+    roughness: 0.45,
+    depthWrite: false,
+  });
+  parent.add(new THREE.Mesh(geom, mat));
+  addPolyline(parent, [p0, p1, p2, p0], color, 0.85);
+}
+
+export function addAngleSector(
+  parent: THREE.Group,
+  origin: Vec3,
+  v1: Vec3,
+  v2: Vec3,
+  radius: number,
+  color: number,
+  label?: string,
+  labelCss = '#facc15',
+): void {
+  const n1 = vecNorm(v1);
+  const n2 = vecNorm(v2);
+  if (n1 < 1e-4 || n2 < 1e-4) return;
+  const a3 = mathVecToThree(v1).normalize();
+  const b3 = mathVecToThree(v2).normalize();
+  const dot = Math.max(-1, Math.min(1, a3.dot(b3)));
+  const angle = Math.acos(dot);
+  if (angle < 0.02) return;
+
+  let bPerp = b3.clone().addScaledVector(a3, -dot);
+  if (bPerp.length() < 1e-4) {
+    const ref = Math.abs(a3.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+    bPerp = new THREE.Vector3().crossVectors(a3, ref).normalize();
+  } else {
+    bPerp.normalize();
+  }
+
+  const r = Math.min(radius, n1 * 0.72, n2 * 0.72);
+  if (r < 0.18) return;
+
+  const o3 = mathVecToThree(origin);
+  const segs = 28;
+  const arcPts: THREE.Vector3[] = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = (angle * i) / segs;
+    arcPts.push(
+      o3.clone().addScaledVector(a3, r * Math.cos(t)).addScaledVector(bPerp, r * Math.sin(t)),
+    );
+  }
+  const positions: number[] = [];
+  for (let i = 0; i < segs; i++) {
+    positions.push(
+      o3.x, o3.y, o3.z,
+      arcPts[i].x, arcPts[i].y, arcPts[i].z,
+      arcPts[i + 1].x, arcPts[i + 1].y, arcPts[i + 1].z,
+    );
+  }
+  const wedgeGeom = new THREE.BufferGeometry();
+  wedgeGeom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  wedgeGeom.computeVertexNormals();
+  parent.add(
+    new THREE.Mesh(
+      wedgeGeom,
+      new THREE.MeshBasicMaterial({
+        color,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.24,
+        depthWrite: false,
+      }),
+    ),
+  );
+  parent.add(
+    new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(arcPts),
+      new THREE.LineBasicMaterial({ color }),
+    ),
+  );
+  if (label) {
+    const mid = arcPts[Math.floor(segs / 2)];
+    const sp = makeTextSprite(label, labelCss, 44, 0.36);
+    sp.position.copy(mid).addScaledVector(mid.clone().sub(o3).normalize(), 0.28);
+    parent.add(sp);
+  }
+}
+
 export { BOX_LIMIT, vecDot };

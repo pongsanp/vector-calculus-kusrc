@@ -55,6 +55,7 @@ export const CHAPTERS: ChapterMeta[] = [
 export const TAB_LABELS: Record<ModuleTab, { th: string; en: string }> = {
   // Ch 1
   coords_vec: { th: 'พิกัด 3 มิติ & ขนาด', en: '3D Coords & Norm' },
+  arithmetic: { th: 'บวก ลบ คูณสเกลาร์', en: 'Add / Sub / Scale' },
   dot_cosine_proj: { th: 'Dot, Cosine & ภาพฉาย', en: 'Dot, Cosine & Proj' },
   cross_triple: { th: 'Cross & ทรงสี่เหลี่ยม', en: 'Cross & Triple Prod' },
   lines_planes: { th: 'เส้นตรงและระนาบ', en: 'Lines & Planes' },

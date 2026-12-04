@@ -21,7 +21,7 @@ import { Ch4Panel } from './panels/Ch4Panel';
 import { Ch5Panel } from './panels/Ch5Panel';
 
 const CHAPTER_TABS: Record<ChapterId, ModuleTab[]> = {
-  1: ['coords_vec', 'dot_cosine_proj', 'cross_triple', 'lines_planes'] as Ch1Tab[],
+  1: ['coords_vec', 'arithmetic', 'dot_cosine_proj', 'cross_triple', 'lines_planes'] as Ch1Tab[],
   2: ['space_curves', 'deriv_motion', 'arc_length', 'tnb_curvature'] as Ch2Tab[],
   3: ['tangent_diff', 'dir_deriv_grad', 'grad_descent', 'jacobian_hessian'] as Ch3Tab[],
   4: ['scalar_ribbon', 'vector_work', 'path_indep', 'greens_thm'] as Ch4Tab[],
